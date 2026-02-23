@@ -1,0 +1,99 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+pip-log.txt
+pip-delete-this-directory.txt
+*.egg-info/
+dist/
+build/
+*.egg
+*.eggs/
+*.manifest
+*.spec
+
+# Виртуальные окружения (самое важное)
+venv/
+.venv/
+env/
+.env/
+virtualenv/
+.venv*/
+venv-*/
+env-*/
+.venv-py*/
+
+# Poetry / Pipenv / Hatch / Rye и другие современные инструменты
+.poetry/
+Pipfile.lock
+poetry.lock
+.hatch/
+.rye/
+
+# PyCharm / VS Code / IntelliJ
+.idea/
+*.iml
+.vscode/
+*.code-workspace
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# Jupyter / IPython
+.ipynb_checkpoints/
+*.ipynb_checkpoints/
+profile_default/
+ipython_config.py
+
+# Логи, кэш, временные файлы
+*.log
+*.logs/
+logs/
+*.bak
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# Тесты и покрытие
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+*.cover
+*.pytest_cache/
+.pytest_cache/
+tox/
+.nox/
+
+# Документация и сборка
+docs/_build/
+site/
+*.mo
+*.pot
+
+# База данных (если локально тестируешь)
+*.sqlite3
+*.db
+*.db-journal
+
+# Секреты и окружение (НИКОГДА не коммитить!)
+.env
+.env.*
+!.env.example
+*.secret
+*.key
+config/secrets.yml
+
+# macOS / Windows мусор
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
