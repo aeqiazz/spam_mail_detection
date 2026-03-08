@@ -1,6 +1,7 @@
 import string
 
 import matplotlib.pyplot as plt
+import nltk
 import numpy as np
 import pandas as pd
 import seaborn as sns
@@ -13,6 +14,9 @@ from sklearn.metrics import classification_report
 from sklearn.model_selection import StratifiedKFold, cross_val_predict, cross_validate
 from sklearn.naive_bayes import MultinomialNB
 from sklearn.svm import SVC
+
+# nltk.download("stopwords")
+# nltk.download('punkt_tab')
 
 df = pd.read_csv("spam_ham_dataset.csv")
 df["text"] = df["text"].apply(lambda x: x.replace("\r\n", " "))
@@ -40,7 +44,9 @@ X_vec = vectorizer.fit_transform(X)
 
 cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
 
-logreg = LogisticRegression(max_iter=200, C=1.0)
+logreg = LogisticRegression(
+    max_iter=200, C=1.0, class_weight="balanced", random_state=42
+)
 svm_clf = SVC(kernel="linear", probability=True)
 mnb = MultinomialNB(alpha=1.0, fit_prior=True, class_prior=None)
 
@@ -49,6 +55,7 @@ models = {
     "SVM": svm_clf,
     "MultinomialNB": mnb,
 }
+models_value = list(models.values())
 
 scoring = ["accuracy", "precision", "recall", "f1"]
 
@@ -68,26 +75,20 @@ for name, model in models.items():
     print("\nClassification Report (CV aggregated):")
     print(classification_report(y, y_pred_cv, target_names=["HAM", "SPAM"], digits=4))
 
-final_model = LogisticRegression(
-    max_iter=1000, C=1.0, class_weight="balanced", random_state=42
-)
-final_model.fit(X_vec, y)
-mnb.fit(X_vec, y)  # MNB
-
-y_pred_cv = cross_val_predict(final_model, X_vec, y, cv=cv, n_jobs=-1)
-mnb_y_pred_cv = cross_val_predict(mnb, X_vec, y, cv=cv, n_jobs=-1)
+logreg.fit(X_vec, y)
+mnb.fit(X_vec, y)
 
 
-def predict_email(text, model=final_model):
-    clean = preprocess_text(text)
-    vec = vectorizer.transform([clean])
-    pred = model.predict(vec)[0]
-    prob = model.predict_proba(vec)[0]
-    label = "SPAM" if pred == 1 else "HAM"
-    return label, prob.max(), prob
+def cross_validation(model):
+    y_pred_cv = cross_val_predict(model, X_vec, y, cv=cv, n_jobs=-1)
+    return y_pred_cv
 
 
-def mnb_predict_email(text, model=mnb):
+cross_validation(logreg)
+cross_validation(mnb)
+
+
+def predict_email(text, model):
     clean = preprocess_text(text)
     vec = vectorizer.transform([clean])
     pred = model.predict(vec)[0]
@@ -98,56 +99,72 @@ def mnb_predict_email(text, model=mnb):
 
 example_text = df["text"].iloc[3]
 
-label, conf, prob = predict_email(example_text)
+label, conf, prob = predict_email(example_text, logreg)
 print(f"\nLOGREG Prediction: {label} (confidence {conf:.4f})")
 print(f"LOGREG Probabilities [HAM, SPAM]: {prob.round(4)}")
 
-label_mnb, conf_mnb, prob_mnb = mnb_predict_email(example_text)  # MNB
-print(f"\nMNB Prediction: {label_mnb} (confidence {conf_mnb:.4f})")  # MNB
-print(f"MNB Probabilities [HAM, SPAM]: {prob_mnb.round(4)}")  # MNB
+label_mnb, conf_mnb, prob_mnb = predict_email(example_text, mnb)
+print(f"\nMNB Prediction: {label_mnb} (confidence {conf_mnb:.4f})")
+print(f"MNB Probabilities [HAM, SPAM]: {prob_mnb.round(4)}")
 
-confusion_matrix = metrics.confusion_matrix(y, y_pred_cv)
-fig, ax = plt.subplots(figsize=(6, 5))
 
-sns.heatmap(
-    confusion_matrix,
-    annot=True,
-    fmt="d",
-    cmap="Blues",
-    ax=ax,
-    cbar_kws={"label": "Count"},
-    linewidths=0.5,
-    linecolor="white",
-)
-norm_cm = confusion_matrix / confusion_matrix.sum(axis=1)[:, np.newaxis] * 100
+def models_confusion_matrix(model):
+    model_name = None
+    for key, val in models.items():
+        if val == model:
+            model_name = key
+            break
 
-for i in range(confusion_matrix.shape[0]):
-    for j in range(confusion_matrix.shape[1]):
-        percentage = norm_cm[i, j]
-        text = f"{percentage:.1f}%" if percentage >= 1 else "<1%"
-        ax.text(
-            j + 0.5,
-            i + 0.6,
-            text,
-            ha="center",
-            va="center",
-            color="white"
-            if confusion_matrix[i, j] > confusion_matrix.max() * 0.3
-            else "black",
-            fontsize=10,
-            # fontweight="bold",
-        )
+    confusion_matrix = metrics.confusion_matrix(y, cross_validation(model))
+    fig, ax = plt.subplots(figsize=(6, 5))
 
-ax.set_xlabel("Predicted Label")
-ax.set_ylabel("True Label")
-ax.set_xticklabels(["HAM", "SPAM"])
-ax.set_yticklabels(["HAM", "SPAM"])
-ax.set_title("Confusion Matrix (5-fold CV)")
+    sns.heatmap(
+        confusion_matrix,
+        annot=True,
+        fmt="d",
+        cmap="Blues",
+        ax=ax,
+        cbar_kws={"label": "Count"},
+        linewidths=0.5,
+        linecolor="white",
+    )
+    norm_cm = confusion_matrix / confusion_matrix.sum(axis=1)[:, np.newaxis] * 100
 
-plt.savefig("confusion_matrix.png", dpi=300, bbox_inches="tight")
-plt.close()
+    for i in range(confusion_matrix.shape[0]):
+        for j in range(confusion_matrix.shape[1]):
+            percentage = norm_cm[i, j]
+            text = f"{percentage:.1f}%" if percentage >= 1 else "<1%"
+            ax.text(
+                j + 0.5,
+                i + 0.6,
+                text,
+                ha="center",
+                va="center",
+                color="white"
+                if confusion_matrix[i, j] > confusion_matrix.max() * 0.3
+                else "black",
+                fontsize=10,
+                # fontweight="bold",
+            )
 
-coef = final_model.coef_[0]
+    ax.set_xlabel("Predicted Label")
+    ax.set_ylabel("True Label")
+    ax.set_xticklabels(["HAM", "SPAM"])
+    ax.set_yticklabels(["HAM", "SPAM"])
+    ax.set_title(f"{model_name} Confusion Matrix (5-fold CV)")
+
+    plt.savefig(
+        f"figures/{model_name}_confusion_matrix.png", dpi=300, bbox_inches="tight"
+    )
+    plt.close()
+
+
+models_confusion_matrix(logreg)
+models_confusion_matrix(mnb)
+
+# --- TOP 20 --- LogReg
+
+coef = logreg.coef_[0]
 feature_names = vectorizer.get_feature_names_out()
 
 word_coef_pairs = []
